@@ -3,23 +3,30 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Buffett Screener</title>
+<title>Stock Screeners</title>
 <style>
   :root {
     --bg: #f7f6f2; --card: #ffffff; --ink: #1d2433; --muted: #5d6677; --line: #e3e1d9;
     --accent: #1f6f4a; --accent-soft: #e3f2ea; --warn: #8a5a00; --warn-soft: #fbf0d9; --bad-soft: #f6e4e2;
+    --up: #1f6f4a; --down: #a63a32;
   }
   @media (prefers-color-scheme: dark) {
     :root {
       --bg: #14171d; --card: #1c2028; --ink: #e8eaee; --muted: #9aa3b2; --line: #2d333f;
       --accent: #5cc796; --accent-soft: #163326; --warn: #e5b755; --warn-soft: #33290f; --bad-soft: #3a1f1f;
+      --up: #5cc796; --down: #f08a80;
     }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink);
          font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
   .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
-  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  h1 { font-size: 1.7rem; margin: 0 0 12px; }
+  h2 { font-size: 1.1rem; margin: 28px 0 8px; }
+  .modes { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .mode { border: 2px solid var(--line); background: var(--card); color: var(--ink); padding: 10px 18px;
+          border-radius: 12px; cursor: pointer; font: inherit; font-weight: 600; }
+  .mode[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
   .sub { color: var(--muted); margin: 0 0 20px; }
   .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 20px; }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
@@ -38,65 +45,127 @@
   th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; white-space: normal; min-width: 170px; }
   th { font-size: .8rem; color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; }
+  table.plain th { cursor: default; }
+  #v-tbl th:first-child, #v-tbl td:first-child { min-width: 0; text-align: left; }
+  #v-tbl th:nth-child(2), #v-tbl td:nth-child(2) { text-align: left; white-space: normal; min-width: 190px; }
+  #v-lists th:first-child, #v-lists td:first-child { min-width: 0; }
   tr:last-child td { border-bottom: 0; }
   .tk { font-weight: 700; }
   .nm { color: var(--muted); font-size: .85rem; }
   .pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: .78rem; }
   .good { background: var(--accent-soft); color: var(--accent); }
   .warn { background: var(--warn-soft); color: var(--warn); }
+  .up { color: var(--up); } .down { color: var(--down); }
+  button.more { margin-top: 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+         padding: 8px 14px; border-radius: 8px; cursor: pointer; font: inherit; }
   details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; margin-top: 20px; }
   summary { cursor: pointer; font-weight: 600; }
   dt { font-weight: 600; margin-top: 10px; }
   dd { margin: 2px 0 0; color: var(--muted); }
   .note { color: var(--muted); font-size: .85rem; margin-top: 24px; }
-  .err { background: var(--bad-soft); padding: 12px 16px; border-radius: 12px; }
+  .err { background: var(--bad-soft); padding: 12px 16px; border-radius: 12px; display: block; }
+  .links { margin: 0 0 20px; }
+  .links a, .lnk a { color: var(--accent); }
+  .lnk { font-size: .8rem; }
+  [hidden] { display: none !important; }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>Buffett Screener</h1>
-  <p class="sub" id="sub">Loading…</p>
-  <div class="cards" id="cards"></div>
-  <div class="changes" id="changes" hidden></div>
-  <div class="tabs" role="tablist" id="tabs"></div>
-  <p class="help" id="help"></p>
-  <input type="search" id="q" placeholder="Search ticker or company" aria-label="Search">
-  <div class="scroll"><table id="tbl"></table></div>
+  <h1>Stock Screeners</h1>
+  <div class="modes" role="tablist">
+    <button class="mode" role="tab" data-m="buffett" aria-selected="true">Buffett screener</button>
+    <button class="mode" role="tab" data-m="value" aria-selected="false">Value screener</button>
+  </div>
+  <p class="links">Plain-English write-ups of each stock:
+    <a href="https://claude.ai/artifact/LK43eBr5okWETt4AL3WPvi" target="_blank" rel="noopener">Seven Stocks, Explained Simply</a>
+    &middot;
+    <a href="https://claude.ai/artifact/99A7hXCY4ZyZC79WwgAonW" target="_blank" rel="noopener">Near Misses, Explained Simply</a>
+    <span class="nm">(written Dec 2026; the numbers below update daily)</span></p>
+
+  <section id="buffett">
+    <p class="sub" id="b-sub">Loading…</p>
+    <div class="cards" id="b-cards"></div>
+    <div class="changes" id="b-changes" hidden></div>
+    <div class="tabs" role="tablist" id="b-tabs"></div>
+    <p class="help" id="b-help"></p>
+    <input type="search" id="b-q" placeholder="Search ticker or company" aria-label="Search Buffett screener">
+    <div class="scroll"><table id="b-tbl"></table></div>
+  </section>
+
+  <section id="value" hidden>
+    <p class="sub" id="v-sub">Loading…</p>
+    <div class="cards" id="v-cards"></div>
+    <div class="changes" id="v-changes" hidden></div>
+    <p class="help">The 20 cheapest stocks, compared with other companies in the same industry, that also pass the quality checks
+       (size, return on equity, debt, and earnings not expected to fall). Click a column to sort.</p>
+    <input type="search" id="v-q" placeholder="Search ticker, company or industry" aria-label="Search value screener">
+    <div class="scroll"><table id="v-tbl"></table></div>
+    <button class="more" id="v-more" hidden></button>
+    <h2>How earlier pick lists have done</h2>
+    <p class="help">Each row is the top 20 saved on that date, bought in equal amounts at that day's price and held until today.
+       Compared with the S&amp;P 500 (SPY) and the equal-weighted S&amp;P 500 (RSP). Price changes only; dividends are left out.</p>
+    <div class="scroll"><table id="v-lists" class="plain"></table></div>
+  </section>
 
   <details>
     <summary>What do these words mean?</summary>
     <dl>
-      <dt>BUY ZONE</dt><dd>A company that passes all five quality tests and trades at least 25% below my estimate of what it is worth.</dd>
-      <dt>WATCH</dt><dd>Passes the quality tests, but the price is above the buy-below price. Wait for a lower price.</dd>
-      <dt>CHEAP BUT FLAWED</dt><dd>At least 25% below my estimate, but it failed one quality test. The price may be low for a reason.</dd>
+      <dt>BUY ZONE (Buffett)</dt><dd>A company that passes all five quality tests and trades at least 25% below my estimate of what it is worth.</dd>
+      <dt>WATCH (Buffett)</dt><dd>Passes the quality tests, but the price is above the buy-below price. Wait for a lower price.</dd>
+      <dt>CHEAP BUT FLAWED (Buffett)</dt><dd>At least 25% below my estimate, but it failed one quality test. The price may be low for a reason.</dd>
       <dt>Buy-below price</dt><dd>The price that gives a 25% discount to my estimate of the company's worth (the "margin of safety").</dd>
       <dt>Gap to buy-below</dt><dd>How far the price is from the buy-below price. A negative number means the price is already below it.</dd>
       <dt>Returns on capital</dt><dd>How much profit a company earns on the money invested in it. The bar is 15% a year (12% on shareholders' money for banks and insurers).</dd>
-      <dt>Years OK</dt><dd>How many of the last ten years the company cleared that bar.</dd>
+      <dt>Forward P/E</dt><dd>The share price divided by the profit analysts expect over the next 12 months. A lower number means you pay less for each dollar of expected profit.</dd>
+      <dt>Industry median</dt><dd>The middle forward P/E among companies in the same industry. Half are cheaper than this and half are pricier.</dd>
+      <dt>Vs median</dt><dd>How far a stock's forward P/E is from its industry median. A negative number means it is cheaper than the typical peer.</dd>
+      <dt>Value score</dt><dd>0 means the cheapest among its industry peers on four measures (forward P/E, price to book value, company value to operating profit, and free cash flow). 1 means the priciest.</dd>
+      <dt>Peers</dt><dd>How many companies it was compared with. Small groups give less reliable comparisons.</dd>
     </dl>
   </details>
 
   <p class="note">Educational tool, not investment advice. Every value is a rough estimate that can be wrong. Prices are end-of-day,
-  and company numbers come from SEC filings, so they can be months old. Do your own research before acting.</p>
+  and company numbers can be months old. Do your own research before acting.</p>
 </div>
 
 <script>
-const TABS = [
+const $ = id => document.getElementById(id);
+const money = v => v == null ? "–" : "$" + Number(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const pct = (v, d = 1) => v == null ? "–" : (v * 100).toFixed(d) + "%";
+const signed = v => v == null ? "–" : (v > 0 ? "+" : "") + (v * 100).toFixed(1) + "%";
+const num = (v, d = 1) => v == null ? "–" : Number(v).toFixed(d);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const cls = v => v == null ? "" : v >= 0 ? "up" : "down";
+// Links for each stock: its Yahoo Finance page, and its list of 10-K annual reports on the SEC's EDGAR site.
+const links = t => {
+  const k = encodeURIComponent(t);
+  return `<span class="lnk"><a href="https://finance.yahoo.com/quote/${k}" target="_blank" rel="noopener">Yahoo</a> &middot; ` +
+         `<a href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${k}&type=10-K&dateb=&owner=include&count=40" target="_blank" rel="noopener">10-K</a></span>`;
+};
+const showErr = (id, msg) => { $(id).innerHTML = `<span class="err">${msg}</span>`; };
+
+/* ------------------------------ mode switch ------------------------------ */
+document.querySelectorAll(".mode").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".mode").forEach(x => x.setAttribute("aria-selected", x === b));
+  $("buffett").hidden = b.dataset.m !== "buffett";
+  $("value").hidden = b.dataset.m !== "value";
+  try { history.replaceState(null, "", "#" + b.dataset.m); } catch (e) {}
+});
+if (location.hash === "#value") document.querySelector('.mode[data-m="value"]').click();
+
+/* ----------------------------- Buffett screener -------------------------- */
+const BTABS = [
   ["BUY ZONE", "Quality companies at least 25% below my estimate of their worth. Leads to research, not instructions to buy."],
   ["WATCH", "Quality companies whose price is above the buy-below price. Sorted by how close they are."],
   ["CHEAP BUT FLAWED", "Cheap, but each failed one quality test. Treat with extra care."],
   ["DATA CHECK", "Numbers that look too good to be true, probably bad data. Check by hand."]
 ];
-let DATA = null, tab = "BUY ZONE", sortKey = null, sortDir = 1;
+let B = null, btab = "BUY ZONE", bKey = null, bDir = 1;
 
-const money = v => v == null ? "–" : "$" + Number(v).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
-const pct = (v, d = 1) => v == null ? "–" : (v * 100).toFixed(d) + "%";
-const signed = v => v == null ? "–" : (v > 0 ? "+" : "") + (v * 100).toFixed(1) + "%";
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-
-function columns() {
+function bColumns() {
   const base = [
-    ["Stock", r => `<span class="tk">${esc(r.ticker)}</span><br><span class="nm">${esc(r.name)}</span>`, r => r.ticker],
+    ["Stock", r => `<span class="tk">${esc(r.ticker)}</span><br><span class="nm">${esc(r.name)}</span><br>${links(r.ticker)}`, r => r.ticker],
     ["Price", r => money(r.price), r => r.price],
     ["Buy-below", r => money(r.buy_below), r => r.buy_below],
     ["Gap to buy-below", r => signed(r.pct_above_buy_below), r => r.pct_above_buy_below],
@@ -104,56 +173,121 @@ function columns() {
     ["Returns on capital", r => r.ret_median == null ? "–" : pct(r.ret_median, 0) + (r.ret_metric === "ROE" ? " (equity)" : ""), r => r.ret_median],
     ["Years OK", r => esc(r.ret_years_ok), r => parseInt(r.ret_years_ok)]
   ];
-  if (tab === "BUY ZONE") base.push(["In BUY ZONE since", r => r.flagged_on ? `${esc(r.flagged_on)}<br><span class="nm">${signed(r.price_when_flagged ? r.price / r.price_when_flagged - 1 : null)} since</span>` : "–", r => r.flagged_on || ""]);
-  if (tab === "CHEAP BUT FLAWED") base.push(["Failed test", r => `<span class="pill warn">${esc(r.failed)}</span>`, r => r.failed]);
-  if (tab === "WATCH" || tab === "BUY ZONE") base.push(["Debt estimated?", r => r.debt_est ? '<span class="pill warn">check</span>' : "no", r => r.debt_est ? 1 : 0]);
+  if (btab === "BUY ZONE") base.push(["In BUY ZONE since", r => r.flagged_on ? `${esc(r.flagged_on)}<br><span class="nm">${signed(r.price_when_flagged ? r.price / r.price_when_flagged - 1 : null)} since</span>` : "–", r => r.flagged_on || ""]);
+  if (btab === "CHEAP BUT FLAWED") base.push(["Failed test", r => `<span class="pill warn">${esc(r.failed)}</span>`, r => r.failed]);
+  if (btab === "WATCH" || btab === "BUY ZONE") base.push(["Debt estimated?", r => r.debt_est ? '<span class="pill warn">check</span>' : "no", r => r.debt_est ? 1 : 0]);
   return base;
 }
 
-function render() {
-  const cols = columns();
-  const q = document.getElementById("q").value.trim().toLowerCase();
-  let rows = DATA.rows.filter(r => r.verdict === tab &&
+function bRender() {
+  const cols = bColumns();
+  const q = $("b-q").value.trim().toLowerCase();
+  let rows = B.rows.filter(r => r.verdict === btab &&
     (!q || r.ticker.toLowerCase().includes(q) || (r.name || "").toLowerCase().includes(q)));
-  if (sortKey !== null && cols[sortKey]) {
-    const f = cols[sortKey][2];
+  if (bKey !== null && cols[bKey]) {
+    const f = cols[bKey][2];
     rows.sort((a, b) => { const x = f(a), y = f(b);
-      if (x == null) return 1; if (y == null) return -1; return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
+      if (x == null) return 1; if (y == null) return -1; return (x > y ? 1 : x < y ? -1 : 0) * bDir; });
   } else {
     rows.sort((a, b) => (a.pct_above_buy_below ?? 9) - (b.pct_above_buy_below ?? 9));
   }
-  const head = "<tr>" + cols.map((c, i) => `<th data-i="${i}">${c[0]}${sortKey === i ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + "</tr>";
+  const head = "<tr>" + cols.map((c, i) => `<th data-i="${i}">${c[0]}${bKey === i ? (bDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + "</tr>";
   const body = rows.length ? rows.map(r => "<tr>" + cols.map(c => `<td>${c[1](r)}</td>`).join("") + "</tr>").join("")
     : `<tr><td colspan="${cols.length}" style="text-align:left">Nothing here today.</td></tr>`;
-  document.getElementById("tbl").innerHTML = head + body;
-  document.querySelectorAll("th").forEach(th => th.onclick = () => {
-    const i = +th.dataset.i; sortDir = sortKey === i ? -sortDir : 1; sortKey = i; render(); });
-  document.getElementById("help").textContent = TABS.find(t => t[0] === tab)[1];
-  document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", b.dataset.t === tab));
+  $("b-tbl").innerHTML = head + body;
+  $("b-tbl").querySelectorAll("th").forEach(th => th.onclick = () => {
+    const i = +th.dataset.i; bDir = bKey === i ? -bDir : 1; bKey = i; bRender(); });
+  $("b-help").textContent = BTABS.find(t => t[0] === btab)[1];
+  $("b-tabs").querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", b.dataset.t === btab));
 }
 
-function start(d) {
-  DATA = d;
-  document.getElementById("sub").textContent = `Prices as of ${d.as_of} (end of day). Updated ${d.updated}. ${d.evaluated} companies checked.`;
-  document.getElementById("cards").innerHTML = TABS.slice(0, 3).map(t =>
-    `<div class="card"><b>${d.counts[t[0]] ?? 0}</b><span>${t[0]}</span></div>`).join("");
-  const ch = document.getElementById("changes");
+function bStart(d) {
+  B = d;
+  $("b-sub").textContent = `Prices as of ${d.as_of} (end of day). Updated ${d.updated}. ${d.evaluated} companies checked.`;
+  $("b-cards").innerHTML = BTABS.slice(0, 3).map(t => `<div class="card"><b>${d.counts[t[0]] ?? 0}</b><span>${t[0]}</span></div>`).join("");
   if (d.changes) {
-    ch.hidden = false;
-    ch.innerHTML = `<b>Since the last update:</b> newly in BUY ZONE: ${d.changes.entered.join(", ") || "none"}. Dropped out: ${d.changes.left.join(", ") || "none"}.`;
+    $("b-changes").hidden = false;
+    $("b-changes").innerHTML = `<b>Since the last update:</b> newly in BUY ZONE: ${d.changes.entered.join(", ") || "none"}. Dropped out: ${d.changes.left.join(", ") || "none"}.`;
   }
-  const tabs = document.getElementById("tabs");
-  tabs.innerHTML = TABS.filter(t => t[0] !== "DATA CHECK" || (d.counts["DATA CHECK"] || 0) > 0)
+  const tabs = $("b-tabs");
+  tabs.innerHTML = BTABS.filter(t => t[0] !== "DATA CHECK" || (d.counts["DATA CHECK"] || 0) > 0)
     .map(t => `<button class="tab" role="tab" data-t="${t[0]}">${t[0]} (${d.counts[t[0]] ?? 0})</button>`).join("");
-  tabs.querySelectorAll(".tab").forEach(b => b.onclick = () => { tab = b.dataset.t; sortKey = null; render(); });
-  document.getElementById("q").oninput = render;
-  render();
+  tabs.querySelectorAll(".tab").forEach(b => b.onclick = () => { btab = b.dataset.t; bKey = null; bRender(); });
+  $("b-q").oninput = bRender;
+  bRender();
 }
 
 fetch("data/latest.json", {cache: "no-store"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-  .then(start)
-  .catch(() => { document.getElementById("sub").innerHTML =
-    '<span class="err">No results yet. Run the "Daily screen" workflow once from the Actions tab, then reload this page.</span>'; });
+  .then(bStart)
+  .catch(() => showErr("b-sub", 'No Buffett results yet. Run the "Daily screen" workflow once from the Actions tab, then reload this page.'));
+
+/* ----------------------------- Value screener ---------------------------- */
+let V = null, vKey = null, vDir = 1, vAll = false;
+
+function vColumns() {
+  return [
+    ["#", r => r.rank, r => r.rank],
+    ["Stock", r => `<span class="tk">${esc(r.ticker)}</span><br><span class="nm">${esc(r.name)}<br>${esc(r.peer_group)}</span><br>${links(r.ticker)}`, r => r.ticker],
+    ["Price", r => money(r.price), r => r.price],
+    ["Forward P/E", r => num(r.forward_pe), r => r.forward_pe],
+    ["Industry median", r => num(r.industry_median_fwd_pe), r => r.industry_median_fwd_pe],
+    ["Vs median", r => `<span class="${r.fwd_pe_vs_median == null ? "" : r.fwd_pe_vs_median <= 0 ? "up" : "down"}">${signed(r.fwd_pe_vs_median)}</span>`, r => r.fwd_pe_vs_median],
+    ["Peers", r => r.peer_count == null ? "–" : r.peer_count + (r.peer_type === "sector" ? " (sector)" : ""), r => r.peer_count],
+    ["Value score", r => num(r.value_score, 2), r => r.value_score],
+    ["Return on equity", r => pct(r.roe, 0), r => r.roe],
+    ["In top 20 since", r => r.in_top_since ? `${esc(r.in_top_since)}<br><span class="nm">${signed(r.price_then ? r.price / r.price_then - 1 : null)} since</span>` : (r.rank <= V.top_n ? "new" : "–"), r => r.in_top_since || ""]
+  ];
+}
+
+function vRender() {
+  const cols = vColumns();
+  const q = $("v-q").value.trim().toLowerCase();
+  let rows = V.rows.filter(r => (vAll || r.rank <= V.top_n) &&
+    (!q || r.ticker.toLowerCase().includes(q) || (r.name || "").toLowerCase().includes(q) || (r.peer_group || "").toLowerCase().includes(q)));
+  if (vKey !== null) {
+    const f = cols[vKey][2];
+    rows.sort((a, b) => { const x = f(a), y = f(b);
+      if (x == null) return 1; if (y == null) return -1; return (x > y ? 1 : x < y ? -1 : 0) * vDir; });
+  }
+  const head = "<tr>" + cols.map((c, i) => `<th data-i="${i}">${c[0]}${vKey === i ? (vDir > 0 ? " ▲" : " ▼") : ""}</th>`).join("") + "</tr>";
+  const body = rows.length ? rows.map(r => "<tr>" + cols.map(c => `<td>${c[1](r)}</td>`).join("") + "</tr>").join("")
+    : `<tr><td colspan="${cols.length}" style="text-align:left">Nothing matches.</td></tr>`;
+  $("v-tbl").innerHTML = head + body;
+  $("v-tbl").querySelectorAll("th").forEach(th => th.onclick = () => {
+    const i = +th.dataset.i; vDir = vKey === i ? -vDir : 1; vKey = i; vRender(); });
+  const more = $("v-more");
+  more.hidden = V.rows.length <= V.top_n;
+  more.textContent = vAll ? `Show only the top ${V.top_n}` : `Show the top ${V.rows.length}`;
+}
+
+function vLists(lists) {
+  const rows = lists.filter(l => l.days > 0);
+  if (!rows.length) { $("v-lists").innerHTML = "<tr><td style='text-align:left'>Pick lists will appear here after a day or more.</td></tr>"; return; }
+  const diff = (a, b) => a == null || b == null ? "–" : `<span class="${a - b >= 0 ? "up" : "down"}">${(a - b >= 0 ? "+" : "") + ((a - b) * 100).toFixed(1)} pts</span>`;
+  $("v-lists").innerHTML = "<tr><th>Pick list from</th><th>Days held</th><th>Picks</th><th>Pick list</th><th>S&amp;P 500 (SPY)</th><th>Equal-weight (RSP)</th><th>Vs RSP</th></tr>" +
+    rows.map(l => `<tr><td>${esc(l.date)}</td><td>${l.days}</td><td>${l.priced}/${l.picks} priced</td>
+      <td><span class="${cls(l.avg_change)}">${signed(l.avg_change)}</span></td><td>${signed(l.SPY)}</td><td>${signed(l.RSP)}</td>
+      <td>${diff(l.avg_change, l.RSP)}</td></tr>`).join("");
+}
+
+function vStart(d) {
+  V = d;
+  $("v-sub").textContent = `Prices as of ${d.as_of}. Updated ${d.updated}. ${d.scanned} stocks scanned, ${d.passed} passed the quality checks.`;
+  $("v-cards").innerHTML = [[d.rows.filter(r => r.rank <= d.top_n).length, "Top picks"], [d.passed, "Passed quality checks"], [d.scanned, "Stocks scanned"]]
+    .map(c => `<div class="card"><b>${c[0]}</b><span>${c[1]}</span></div>`).join("");
+  if (d.changes) {
+    $("v-changes").hidden = false;
+    $("v-changes").innerHTML = `<b>Since the last update:</b> newly in the top ${d.top_n}: ${d.changes.entered.join(", ") || "none"}. Dropped out: ${d.changes.left.join(", ") || "none"}.`;
+  }
+  $("v-q").oninput = vRender;
+  $("v-more").onclick = () => { vAll = !vAll; vRender(); };
+  vRender();
+  vLists(d.lists || []);
+}
+
+fetch("data/value_latest.json", {cache: "no-store"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(vStart)
+  .catch(() => showErr("v-sub", 'No value screener results yet. Run the "Daily screen" workflow from the Actions tab, then reload this page.'));
 </script>
 </body>
 </html>
