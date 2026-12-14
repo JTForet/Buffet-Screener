@@ -88,18 +88,23 @@ def bench_closes(start):
         return None
 
 
-def list_performance(hist, now_prices, closes, today):
+def list_performance(hist, now_prices, closes, today, names=None):
     """For each saved pick list: average price change since then, next to SPY and RSP."""
     rows = []
     for date, members in hist:
-        rets = []
-        for t, p0 in members.items():
+        rets, detail = [], []
+        for rank, (t, p0) in enumerate(members.items(), 1):
             p1 = now_prices.get(t)
-            if p0 and p1 and p0 > 0 and p1 > 0:
+            ok = bool(p0 and p1 and p0 > 0 and p1 > 0 and np.isfinite(p0) and np.isfinite(p1))
+            if ok:
                 rets.append(p1 / p0 - 1)
+            detail.append({"rank": rank, "ticker": t, "name": (names or {}).get(t),
+                           "price_then": _clean(p0), "price_now": _clean(p1),
+                           "change": _clean(p1 / p0 - 1) if ok else None})
         row = {"date": date, "picks": len(members), "priced": len(rets),
                "days": (pd.Timestamp(today) - pd.Timestamp(date)).days,
-               "avg_change": _clean(float(np.mean(rets))) if rets else None, "SPY": None, "RSP": None}
+               "avg_change": _clean(float(np.mean(rets))) if rets else None, "SPY": None, "RSP": None,
+               "members": detail}
         if closes is not None:
             for b in ("SPY", "RSP"):
                 if b in closes.columns:
@@ -136,6 +141,7 @@ def publish(pool, ranked, raw, today, out_dir, bench_fn=bench_closes, price_fn=f
     for t, p in zip(raw["ticker"], pd.to_numeric(raw["price"], errors="coerce")):
         if pd.notna(p):
             now_prices[t] = float(p)
+    names = {t: n for t, n in zip(raw["ticker"], raw["name"])} if "name" in raw.columns else {}
     closes = bench_fn(pd.Timestamp(hist[0][0]) - pd.Timedelta(days=10)) if (hist and bench_fn) else None
     payload = {
         "updated": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
@@ -143,7 +149,7 @@ def publish(pool, ranked, raw, today, out_dir, bench_fn=bench_closes, price_fn=f
         "top_n": TOP_N,
         "changes": None if before is None else {"entered": sorted(now - before), "left": sorted(before - now)},
         "rows": rows,
-        "lists": list(reversed(list_performance(hist, now_prices, closes, today))),
+        "lists": list(reversed(list_performance(hist, now_prices, closes, today, names))),
     }
     with open(os.path.join(out_dir, "value_latest.json"), "w") as f:
         json.dump(payload, f, separators=(",", ":"))
