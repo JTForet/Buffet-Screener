@@ -127,6 +127,7 @@
 
   <p class="note">Educational tool, not investment advice. Every value is a rough estimate that can be wrong. Prices are end-of-day,
   and company numbers can be months old. Do your own research before acting.</p>
+  <p class="note" id="ver">Page version: 2026-12-15 (includes View stocks for earlier pick lists)</p>
 </div>
 
 <script>
@@ -260,14 +261,24 @@ function vRender() {
   more.textContent = vAll ? `Show only the top ${V.top_n}` : `Show the top ${V.rows.length}`;
 }
 
+function memberTable(l) {
+  if (!l.members || !l.members.length) return "Stock details were not saved for this list.";
+  return '<table class="plain" style="min-width:0"><tr><th>#</th><th>Stock</th><th>Price then</th><th>Price now</th><th>Change</th></tr>' +
+    l.members.map(m => `<tr><td>${m.rank}</td><td><span class="tk">${esc(m.ticker)}</span> <span class="nm">${esc(m.name || "")}</span><br>${links(m.ticker)}</td>` +
+      `<td>${money(m.price_then)}</td><td>${money(m.price_now)}</td><td><span class="${cls(m.change)}">${signed(m.change)}</span></td></tr>`).join("") + "</table>";
+}
+
 function vLists(lists) {
   const rows = lists.filter(l => l.days > 0);
-  if (!rows.length) { $("v-lists").innerHTML = "<tr><td style='text-align:left'>Pick lists will appear here after a day or more.</td></tr>"; return; }
+  if (!rows.length) { $("v-lists").innerHTML = "<tr><td style='text-align:left'>Earlier pick lists will appear here once their files are saved in docs/data and the schedule has run.</td></tr>"; return; }
   const diff = (a, b) => a == null || b == null ? "–" : `<span class="${a - b >= 0 ? "up" : "down"}">${(a - b >= 0 ? "+" : "") + ((a - b) * 100).toFixed(1)} pts</span>`;
-  $("v-lists").innerHTML = "<tr><th>Pick list from</th><th>Days held</th><th>Picks</th><th>Pick list</th><th>S&amp;P 500 (SPY)</th><th>Equal-weight (RSP)</th><th>Vs RSP</th></tr>" +
-    rows.map(l => `<tr><td>${esc(l.date)}</td><td>${l.days}</td><td>${l.priced}/${l.picks} priced</td>
+  $("v-lists").innerHTML = "<tr><th>Pick list from</th><th>Days held</th><th>Picks</th><th>Pick list</th><th>S&amp;P 500 (SPY)</th><th>Equal-weight (RSP)</th><th>Vs RSP</th><th></th></tr>" +
+    rows.map((l, i) => `<tr><td>${esc(l.date)}</td><td>${l.days}</td><td>${l.priced}/${l.picks} priced</td>
       <td><span class="${cls(l.avg_change)}">${signed(l.avg_change)}</span></td><td>${signed(l.SPY)}</td><td>${signed(l.RSP)}</td>
-      <td>${diff(l.avg_change, l.RSP)}</td></tr>`).join("");
+      <td>${diff(l.avg_change, l.RSP)}</td><td><button class="more" style="margin:0" data-i="${i}">View stocks</button></td></tr>
+      <tr id="det-${i}" hidden><td colspan="8" style="text-align:left;white-space:normal">${memberTable(l)}</td></tr>`).join("");
+  $("v-lists").querySelectorAll("button.more").forEach(b => b.onclick = () => {
+    const d = $("det-" + b.dataset.i); d.hidden = !d.hidden; b.textContent = d.hidden ? "View stocks" : "Hide stocks"; });
 }
 
 function vStart(d) {
