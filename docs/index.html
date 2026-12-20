@@ -49,6 +49,7 @@
   #v-tbl th:first-child, #v-tbl td:first-child { min-width: 0; text-align: left; }
   #v-tbl th:nth-child(2), #v-tbl td:nth-child(2) { text-align: left; white-space: normal; min-width: 190px; }
   #v-lists th:first-child, #v-lists td:first-child { min-width: 0; }
+  table.members th:nth-child(2), table.members td:nth-child(2) { text-align: left; }
   tr:last-child td { border-bottom: 0; }
   .tk { font-weight: 700; }
   .nm { color: var(--muted); font-size: .85rem; }
@@ -64,6 +65,12 @@
   dd { margin: 2px 0 0; color: var(--muted); }
   .note { color: var(--muted); font-size: .85rem; margin-top: 24px; }
   .err { background: var(--bad-soft); padding: 12px 16px; border-radius: 12px; display: block; }
+  .explain { background: var(--card); border: 1px solid var(--line); border-left: 5px solid var(--accent);
+             border-radius: 12px; padding: 14px 18px; margin-bottom: 20px; }
+  .explain h2 { margin: 0 0 6px; font-size: 1.05rem; }
+  .explain p { margin: 8px 0 0; }
+  .explain .today { background: var(--accent-soft); border-radius: 8px; padding: 8px 12px; }
+  .explain .limits { color: var(--muted); font-size: .92rem; }
   .links { margin: 0 0 20px; }
   .links a, .lnk a { color: var(--accent); }
   .lnk { font-size: .8rem; }
@@ -85,16 +92,48 @@
 
   <section id="buffett">
     <p class="sub" id="b-sub">Loading…</p>
+    <div class="explain">
+      <h2>What this screener is telling you</h2>
+      <p>It looks for <b>strong, steady businesses that are also on sale</b>, the way Warren Buffett describes buying.
+         A company only makes the list if it passes five quality tests: it earns high profits on the money invested in it,
+         year after year; its profit margins are stable; it was profitable almost every year; the cash it earns for its owners
+         is positive and not shrinking; and its debt is low. I then estimate what the business is worth from that cash, and
+         check whether today's price is at least 25% below the estimate. That cushion is the &ldquo;margin of safety.&rdquo;</p>
+      <p class="today" id="b-today" hidden></p>
+      <p class="limits"><b>What it does not tell you:</b> whether to buy. A name on the list is worth researching, not a promise
+         that the price will rise. A low price can mean the market sees a real problem. The worth estimate is rough, so a small
+         change in the assumptions can move a stock across the line.</p>
+    </div>
     <div class="cards" id="b-cards"></div>
     <div class="changes" id="b-changes" hidden></div>
     <div class="tabs" role="tablist" id="b-tabs"></div>
     <p class="help" id="b-help"></p>
     <input type="search" id="b-q" placeholder="Search ticker or company" aria-label="Search Buffett screener">
     <div class="scroll"><table id="b-tbl"></table></div>
+    <h2>How earlier BUY ZONE lists have done</h2>
+    <p class="help">Each row is the BUY ZONE list saved on that date, bought in equal amounts at that day's price and held until today.
+       The next column does the same for every company that passed the quality tests that day (BUY ZONE plus WATCH), so you can see
+       whether the 25% discount made a difference. Both are compared with the S&amp;P 500 (SPY) and the equal-weighted S&amp;P 500 (RSP).
+       Price changes only; dividends are left out. A short history is only a few data points, so don't read much into it yet.</p>
+    <div class="scroll"><table id="b-lists" class="plain"></table></div>
   </section>
 
   <section id="value" hidden>
     <p class="sub" id="v-sub">Loading…</p>
+    <div class="explain">
+      <h2>What this screener is telling you</h2>
+      <p>It looks for stocks that are <b>cheaper than similar companies</b>. Each stock is compared only with others in its own
+         industry, on four measures of price: forward P/E (price against expected profit), price to book value,
+         company value to operating profit, and free cash flow. The value score blends those four, where 0 is the cheapest
+         in its group. Before a stock can be ranked it must also pass basic quality checks: a company worth at least  billion,
+         a return on equity of at least 8%, debt that isn't too high, and profits not expected to fall. Industries whose profits swing
+         with the economy (cars, housing, oil and gas, airlines, mining and similar) are left out.</p>
+      <p class="today" id="v-today" hidden></p>
+      <p class="limits"><b>What it does not tell you:</b> why a stock is cheap. Being cheaper than peers is not the same as being
+         a bargain: a whole industry can be expensive, and a stock can be cheap because of a problem the numbers haven't caught up
+         with yet. Treat the list as a place to start researching. This screener and the Buffett screener use different ideas,
+         so a stock on one list isn't expected to show up on the other.</p>
+    </div>
     <div class="cards" id="v-cards"></div>
     <div class="changes" id="v-changes" hidden></div>
     <p class="help">The 20 cheapest stocks, compared with other companies in the same industry, that also pass the quality checks
@@ -121,13 +160,17 @@
       <dt>Industry median</dt><dd>The middle forward P/E among companies in the same industry. Half are cheaper than this and half are pricier.</dd>
       <dt>Vs median</dt><dd>How far a stock's forward P/E is from its industry median. A negative number means it is cheaper than the typical peer.</dd>
       <dt>Value score</dt><dd>0 means the cheapest among its industry peers on four measures (forward P/E, price to book value, company value to operating profit, and free cash flow). 1 means the priciest.</dd>
+      <dt>Dividend yield</dt><dd>The cash the company pays shareholders each year, as a share of today's price. "none" means it pays no dividend. A very high yield can be a warning: it often means the price has fallen because investors expect the payment to be cut.</dd>
+      <dt>Paid out of earnings</dt><dd>The share of the company's profit that goes out as dividends. Under 100% means profit covers the dividend. Over 100% (shown in yellow) means it pays out more than it earned, which usually can't last.</dd>
+      <dt>Cash minus debt</dt><dd>The company's cash, minus everything it owes, as a share of its stock-market value. A plus means it has more cash than debt. A minus means it owes more than it holds. Blank for banks, insurers and other financial companies, where cash and debt mean something different.</dd>
+      <dt>Vs SPY / Vs RSP</dt><dd>How far a list's return is above (+) or below (-) the S&amp;P 500 (SPY) or the equal-weighted S&amp;P 500 (RSP), in percentage points.</dd>
       <dt>Peers</dt><dd>How many companies it was compared with. Small groups give less reliable comparisons.</dd>
     </dl>
   </details>
 
   <p class="note">Educational tool, not investment advice. Every value is a rough estimate that can be wrong. Prices are end-of-day,
   and company numbers can be months old. Do your own research before acting.</p>
-  <p class="note" id="ver">Page version: 2026-12-15 (includes View stocks for earlier pick lists)</p>
+  <p class="note" id="ver">Page version: 2026-12-20b (adds dividend columns, a Buffett benchmark table and Vs SPY)</p>
 </div>
 
 <script>
@@ -144,6 +187,12 @@ const links = t => {
   return `<span class="lnk"><a href="https://finance.yahoo.com/quote/${k}" target="_blank" rel="noopener">Yahoo</a> &middot; ` +
          `<a href="https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=${k}&type=10-K&dateb=&owner=include&count=40" target="_blank" rel="noopener">10-K</a></span>`;
 };
+// Dividend columns
+const divy = v => v == null ? "–" : v === 0 ? "none" : pct(v, 1);
+const payout = v => v == null ? "–" : v > 1 ? `<span class="pill warn" title="Pays out more than it earned">${pct(v, 0)}</span>` : pct(v, 0);
+const netcash = v => v == null ? "–" : `<span class="${v >= 0 ? "up" : "down"}">${signed(v)}</span>`;
+const diff = (a, b) => a == null || b == null ? "–" : `<span class="${a - b >= 0 ? "up" : "down"}">${(a - b >= 0 ? "+" : "") + ((a - b) * 100).toFixed(1)} pts</span>`;
+const pl = (n, one, many) => n + " " + (n === 1 ? one : many);
 const showErr = (id, msg) => { $(id).innerHTML = `<span class="err">${msg}</span>`; };
 
 /* ------------------------------ mode switch ------------------------------ */
@@ -172,7 +221,10 @@ function bColumns() {
     ["Gap to buy-below", r => signed(r.pct_above_buy_below), r => r.pct_above_buy_below],
     ["Below my estimate", r => pct(r.margin_of_safety, 0), r => r.margin_of_safety],
     ["Returns on capital", r => r.ret_median == null ? "–" : pct(r.ret_median, 0) + (r.ret_metric === "ROE" ? " (equity)" : ""), r => r.ret_median],
-    ["Years OK", r => esc(r.ret_years_ok), r => parseInt(r.ret_years_ok)]
+    ["Years OK", r => esc(r.ret_years_ok), r => parseInt(r.ret_years_ok)],
+    ["Dividend yield", r => divy(r.div_yield), r => r.div_yield],
+    ["Paid out of earnings", r => payout(r.payout_ratio), r => r.payout_ratio],
+    ["Cash minus debt", r => netcash(r.net_cash_pct), r => r.net_cash_pct]
   ];
   if (btab === "BUY ZONE") base.push(["In BUY ZONE since", r => r.flagged_on ? `${esc(r.flagged_on)}<br><span class="nm">${signed(r.price_when_flagged ? r.price / r.price_when_flagged - 1 : null)} since</span>` : "–", r => r.flagged_on || ""]);
   if (btab === "CHEAP BUT FLAWED") base.push(["Failed test", r => `<span class="pill warn">${esc(r.failed)}</span>`, r => r.failed]);
@@ -210,12 +262,36 @@ function bStart(d) {
     $("b-changes").hidden = false;
     $("b-changes").innerHTML = `<b>Since the last update:</b> newly in BUY ZONE: ${d.changes.entered.join(", ") || "none"}. Dropped out: ${d.changes.left.join(", ") || "none"}.`;
   }
+  const c = d.counts || {}, nb = c["BUY ZONE"] || 0, nw = c["WATCH"] || 0, nf = c["CHEAP BUT FLAWED"] || 0;
+  const bt = $("b-today"); bt.hidden = false;
+  bt.innerHTML = `<b>Today:</b> ${pl(d.evaluated, "company was", "companies were")} checked and ${nb + nw} passed all five quality tests. ` +
+    (nb ? `${nb} of those ${nb === 1 ? "is" : "are"} priced at least 25% below my estimate of worth (BUY ZONE). ` +
+          (nw ? `The other ${nw} ${nw === 1 ? "is a good business" : "are good businesses"} priced too high for now (WATCH). ` : "")
+        : `None of them is priced at a 25% discount right now, so all ${nw} sit on WATCH. Nothing on sale is a normal result, because waiting is part of the method. `) +
+    (nf ? `${nf} more ${nf === 1 ? "is" : "are"} cheap but failed one quality test (CHEAP BUT FLAWED).` : "");
   const tabs = $("b-tabs");
   tabs.innerHTML = BTABS.filter(t => t[0] !== "DATA CHECK" || (d.counts["DATA CHECK"] || 0) > 0)
     .map(t => `<button class="tab" role="tab" data-t="${t[0]}">${t[0]} (${d.counts[t[0]] ?? 0})</button>`).join("");
   tabs.querySelectorAll(".tab").forEach(b => b.onclick = () => { btab = b.dataset.t; bKey = null; bRender(); });
   $("b-q").oninput = bRender;
   bRender();
+  bLists(d.lists || []);
+}
+
+function bLists(lists) {
+  const rows = lists.filter(l => l.days > 0);
+  if (!rows.length) { $("b-lists").innerHTML = "<tr><td style='text-align:left'>Earlier lists will appear here once a day has passed since a list was saved.</td></tr>"; return; }
+  $("b-lists").innerHTML = "<tr><th>List from</th><th>Days held</th><th>BUY ZONE stocks</th><th>BUY ZONE list</th><th>All quality stocks</th>" +
+    "<th>S&amp;P 500 (SPY)</th><th>Equal-weight (RSP)</th><th>Vs SPY</th><th>Vs RSP</th><th></th></tr>" +
+    rows.map((l, i) => `<tr><td>${esc(l.date)}</td><td>${l.days}</td><td>${l.picks ? l.priced + "/" + l.picks + " priced" : "none that day"}</td>
+      <td><span class="${cls(l.avg_change)}">${signed(l.avg_change)}</span></td>
+      <td><span class="${cls(l.quality_avg_change)}">${signed(l.quality_avg_change)}</span><br><span class="nm">${l.quality_picks} stocks</span></td>
+      <td>${signed(l.SPY)}</td><td>${signed(l.RSP)}</td>
+      <td>${diff(l.avg_change, l.SPY)}</td><td>${diff(l.avg_change, l.RSP)}</td>
+      <td>${l.picks ? `<button class="more" style="margin:0" data-i="${i}">View stocks</button>` : ""}</td></tr>
+      <tr id="bdet-${i}" hidden><td colspan="10" style="text-align:left;white-space:normal">${memberTable(l)}</td></tr>`).join("");
+  $("b-lists").querySelectorAll("button.more").forEach(b => b.onclick = () => {
+    const d = $("bdet-" + b.dataset.i); d.hidden = !d.hidden; b.textContent = d.hidden ? "View stocks" : "Hide stocks"; });
 }
 
 fetch("data/latest.json", {cache: "no-store"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -236,6 +312,9 @@ function vColumns() {
     ["Peers", r => r.peer_count == null ? "–" : r.peer_count + (r.peer_type === "sector" ? " (sector)" : ""), r => r.peer_count],
     ["Value score", r => num(r.value_score, 2), r => r.value_score],
     ["Return on equity", r => pct(r.roe, 0), r => r.roe],
+    ["Dividend yield", r => divy(r.div_yield), r => r.div_yield],
+    ["Paid out of earnings", r => payout(r.payout_ratio), r => r.payout_ratio],
+    ["Cash minus debt", r => netcash(r.net_cash_pct), r => r.net_cash_pct],
     ["In top 20 since", r => r.in_top_since ? `${esc(r.in_top_since)}<br><span class="nm">${signed(r.price_then ? r.price / r.price_then - 1 : null)} since</span>` : (r.rank <= V.top_n ? "new" : "–"), r => r.in_top_since || ""]
   ];
 }
@@ -263,7 +342,7 @@ function vRender() {
 
 function memberTable(l) {
   if (!l.members || !l.members.length) return "Stock details were not saved for this list.";
-  return '<table class="plain" style="min-width:0"><tr><th>#</th><th>Stock</th><th>Price then</th><th>Price now</th><th>Change</th></tr>' +
+  return '<table class="plain members" style="min-width:0"><tr><th>#</th><th>Stock</th><th>Price then</th><th>Price now</th><th>Change</th></tr>' +
     l.members.map(m => `<tr><td>${m.rank}</td><td><span class="tk">${esc(m.ticker)}</span> <span class="nm">${esc(m.name || "")}</span><br>${links(m.ticker)}</td>` +
       `<td>${money(m.price_then)}</td><td>${money(m.price_now)}</td><td><span class="${cls(m.change)}">${signed(m.change)}</span></td></tr>`).join("") + "</table>";
 }
@@ -271,12 +350,11 @@ function memberTable(l) {
 function vLists(lists) {
   const rows = lists.filter(l => l.days > 0);
   if (!rows.length) { $("v-lists").innerHTML = "<tr><td style='text-align:left'>Earlier pick lists will appear here once their files are saved in docs/data and the schedule has run.</td></tr>"; return; }
-  const diff = (a, b) => a == null || b == null ? "–" : `<span class="${a - b >= 0 ? "up" : "down"}">${(a - b >= 0 ? "+" : "") + ((a - b) * 100).toFixed(1)} pts</span>`;
-  $("v-lists").innerHTML = "<tr><th>Pick list from</th><th>Days held</th><th>Picks</th><th>Pick list</th><th>S&amp;P 500 (SPY)</th><th>Equal-weight (RSP)</th><th>Vs RSP</th><th></th></tr>" +
+  $("v-lists").innerHTML = "<tr><th>Pick list from</th><th>Days held</th><th>Picks</th><th>Pick list</th><th>S&amp;P 500 (SPY)</th><th>Equal-weight (RSP)</th><th>Vs SPY</th><th>Vs RSP</th><th></th></tr>" +
     rows.map((l, i) => `<tr><td>${esc(l.date)}</td><td>${l.days}</td><td>${l.priced}/${l.picks} priced</td>
       <td><span class="${cls(l.avg_change)}">${signed(l.avg_change)}</span></td><td>${signed(l.SPY)}</td><td>${signed(l.RSP)}</td>
-      <td>${diff(l.avg_change, l.RSP)}</td><td><button class="more" style="margin:0" data-i="${i}">View stocks</button></td></tr>
-      <tr id="det-${i}" hidden><td colspan="8" style="text-align:left;white-space:normal">${memberTable(l)}</td></tr>`).join("");
+      <td>${diff(l.avg_change, l.SPY)}</td><td>${diff(l.avg_change, l.RSP)}</td><td><button class="more" style="margin:0" data-i="${i}">View stocks</button></td></tr>
+      <tr id="det-${i}" hidden><td colspan="9" style="text-align:left;white-space:normal">${memberTable(l)}</td></tr>`).join("");
   $("v-lists").querySelectorAll("button.more").forEach(b => b.onclick = () => {
     const d = $("det-" + b.dataset.i); d.hidden = !d.hidden; b.textContent = d.hidden ? "View stocks" : "Hide stocks"; });
 }
@@ -290,6 +368,14 @@ function vStart(d) {
     $("v-changes").hidden = false;
     $("v-changes").innerHTML = `<b>Since the last update:</b> newly in the top ${d.top_n}: ${d.changes.entered.join(", ") || "none"}. Dropped out: ${d.changes.left.join(", ") || "none"}.`;
   }
+  const top = d.rows.filter(r => r.rank <= d.top_n);
+  const vs = top.map(r => r.fwd_pe_vs_median).filter(x => x != null).sort((a, b) => a - b);
+  const med = vs.length ? (vs.length % 2 ? vs[(vs.length - 1) / 2] : (vs[vs.length / 2 - 1] + vs[vs.length / 2]) / 2) : null;
+  const broad = top.filter(r => r.peer_type === "sector").length;
+  const vt = $("v-today"); vt.hidden = false;
+  vt.innerHTML = `<b>Today:</b> ${pl(d.scanned, "stock was", "stocks were")} scanned and ${d.passed} passed the quality checks. The ${top.length} shown are the cheapest of those compared with their industry peers.` +
+    (med == null ? "" : ` The typical stock on the list has a forward P/E ${Math.abs(med * 100).toFixed(0)}% ${med <= 0 ? "below" : "above"} its industry median.`) +
+    (broad ? ` ${pl(broad, "stock was", "stocks were")} compared with a broad sector instead of a narrow industry, so treat ${broad === 1 ? "that comparison" : "those comparisons"} loosely.` : "");
   $("v-q").oninput = vRender;
   $("v-more").onclick = () => { vAll = !vAll; vRender(); };
   vRender();
