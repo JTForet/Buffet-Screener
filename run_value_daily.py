@@ -11,14 +11,17 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
-from run_daily import _clean, current_streak
+from run_daily import current_streak
+from perf import clean as _clean, px_on, bench_closes, list_performance
+from extras import fetch_extras
 
 OUT = os.path.join("docs", "data")
 TOP_N = 20          # the "picks" = the 20 cheapest stocks that pass the quality checks
 KEEP_ROWS = 60      # how many rows to save each day
 FIELDS = ["rank", "ticker", "name", "industry", "peer_group", "peer_type", "peer_count", "price",
           "forward_pe", "industry_median_fwd_pe", "fwd_pe_vs_median", "pe", "pb", "ev_ebitda",
-          "fcf_yield", "roe", "value_score", "debt_to_equity", "vs_52wk_high_pct"]
+          "fcf_yield", "roe", "value_score", "debt_to_equity", "vs_52wk_high_pct",
+          "div_yield", "payout_ratio", "net_cash_pct"]
 
 
 def fill_prices(tickers, date):
@@ -68,53 +71,7 @@ def pick_history(out_dir, price_fn=fill_prices):
     return hist
 
 
-def px_on(series, date):
-    s = series.loc[:pd.Timestamp(date)].dropna()
-    return float(s.iloc[-1]) if len(s) else None
-
-
-def bench_closes(start):
-    """Daily closes for SPY (S&P 500) and RSP (equal-weight S&P 500), or None if the download fails."""
-    try:
-        import yfinance as yf
-        end = (pd.Timestamp.today() + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
-        df = yf.download(["SPY", "RSP"], start=start, end=end, auto_adjust=False, progress=False)
-        c = df["Close"].dropna(how="all")
-        if getattr(c.index, "tz", None) is not None:
-            c.index = c.index.tz_localize(None)
-        return c
-    except Exception as e:
-        print("Could not download SPY/RSP:", e)
-        return None
-
-
-def list_performance(hist, now_prices, closes, today, names=None):
-    """For each saved pick list: average price change since then, next to SPY and RSP."""
-    rows = []
-    for date, members in hist:
-        rets, detail = [], []
-        for rank, (t, p0) in enumerate(members.items(), 1):
-            p1 = now_prices.get(t)
-            ok = bool(p0 and p1 and p0 > 0 and p1 > 0 and np.isfinite(p0) and np.isfinite(p1))
-            if ok:
-                rets.append(p1 / p0 - 1)
-            detail.append({"rank": rank, "ticker": t, "name": (names or {}).get(t),
-                           "price_then": _clean(p0), "price_now": _clean(p1),
-                           "change": _clean(p1 / p0 - 1) if ok else None})
-        row = {"date": date, "picks": len(members), "priced": len(rets),
-               "days": (pd.Timestamp(today) - pd.Timestamp(date)).days,
-               "avg_change": _clean(float(np.mean(rets))) if rets else None, "SPY": None, "RSP": None,
-               "members": detail}
-        if closes is not None:
-            for b in ("SPY", "RSP"):
-                if b in closes.columns:
-                    a, z = px_on(closes[b], date), px_on(closes[b], today)
-                    row[b] = _clean(z / a - 1) if a and z else None
-        rows.append(row)
-    return rows
-
-
-def publish(pool, ranked, raw, today, out_dir, bench_fn=bench_closes, price_fn=fill_prices):
+def publish(pool, ranked, raw, today, out_dir, bench_fn=bench_closes, price_fn=fill_prices, extras_fn=None):
     os.makedirs(out_dir, exist_ok=True)
     # how each stock's forward P/E compares with the MEDIAN of its industry peers
     med = pool.groupby("peer_group")["forward_pe"].median()
@@ -122,7 +79,11 @@ def publish(pool, ranked, raw, today, out_dir, bench_fn=bench_closes, price_fn=f
     ranked["rank"] = ranked.index + 1
     ranked["industry_median_fwd_pe"] = ranked["peer_group"].map(med)
     ranked["fwd_pe_vs_median"] = ranked["forward_pe"] / ranked["industry_median_fwd_pe"] - 1
-    top = ranked.head(KEEP_ROWS)
+    top = ranked.head(KEEP_ROWS).copy()
+    if extras_fn:                      # dividend yield, payout and cash for the stocks we will show
+        ex = extras_fn(list(top["ticker"]), dict(zip(top["ticker"], pd.to_numeric(top["price"], errors="coerce"))))
+        for col in ("div_yield", "payout_ratio", "net_cash_pct"):
+            top[col] = top["ticker"].map(lambda t, c=col: (ex.get(t) or {}).get(c))
     top.to_csv(os.path.join(out_dir, f"value_screen_{today}.csv"), index=False)
 
     hist = pick_history(out_dir, price_fn)
@@ -176,7 +137,7 @@ def main():
         sys.exit(f"Only {len(pool)} stocks had complete data (Yahoo may be blocking us), so the site was not updated.")
     ranked = pool[pool["passed"]].sort_values("value_score").reset_index(drop=True)
     today = str(pd.Timestamp.today().date())
-    p = publish(pool, ranked, raw, today, OUT)
+    p = publish(pool, ranked, raw, today, OUT, extras_fn=fetch_extras)
     print(f"Published value screen: {p['passed']} passed; top 20 changes: {p['changes']}")
 
 
