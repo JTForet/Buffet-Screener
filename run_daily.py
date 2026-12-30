@@ -18,7 +18,7 @@ KEEP = ["BUY ZONE", "WATCH", "CHEAP BUT FLAWED", "DATA CHECK"]
 FIELDS = ["ticker", "name", "sector", "verdict", "price", "buy_below", "intrinsic_value",
           "margin_of_safety", "pct_above_buy_below", "ret_metric", "ret_median", "ret_years_ok",
           "op_margin", "debt_to_oe", "debt_est", "oe_yield", "years", "failed", "last_fy_end",
-          "div_yield", "payout_ratio", "net_cash_pct"]
+          "div_yield", "payout_ratio", "net_cash_pct", "forward_pe", "earnings_change", "ret_1y", "ret_2y", "ret_5y"]
 MIN_SHARE_EVALUATED = 0.6   # if fewer than 60% of companies got prices, something failed: don't publish
 
 
@@ -69,7 +69,7 @@ def publish(res, out_dir, today, evaluated=None, extras_fn=None, bench_fn=None):
     if extras_fn:                      # dividend yield, payout and cash for the stocks we will show
         show = keep[keep["verdict"] != "DATA CHECK"]
         ex = extras_fn(list(show["ticker"]), dict(zip(show["ticker"], pd.to_numeric(show["price"], errors="coerce"))))
-        for col in ("div_yield", "payout_ratio", "net_cash_pct"):
+        for col in ("div_yield", "payout_ratio", "net_cash_pct", "forward_pe", "earnings_change", "ret_1y", "ret_2y", "ret_5y"):
             keep[col] = keep["ticker"].map(lambda t, c=col: (ex.get(t) or {}).get(c))
     keep.to_csv(os.path.join(out_dir, f"buffett_screen_{today}.csv"), index=False)
     hist = buy_zone_history(out_dir)
@@ -125,7 +125,7 @@ def main():
         sys.exit(f"Only {len(res)} of {len(uni)} companies were evaluated (price download probably failed), "
                  "so the site was not updated.")
     today = str(pd.Timestamp.today().date())
-    p = publish(res, OUT, today, extras_fn=fetch_extras, bench_fn=bench_closes)
+    p = publish(res, OUT, today, extras_fn=lambda t, p: fetch_extras(t, p, forward=True, returns=True), bench_fn=bench_closes)
     print("Published:", p["counts"], "changes:", p["changes"])
 
 
