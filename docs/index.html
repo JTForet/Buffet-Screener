@@ -20,7 +20,8 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink);
          font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 16px 64px; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 24px 16px 64px; }
+  .wrap > p, .wrap > .explain, .wrap > section > p, .wrap > section > .explain { max-width: 1040px; }
   h1 { font-size: 1.7rem; margin: 0 0 12px; }
   h2 { font-size: 1.1rem; margin: 28px 0 8px; }
   .modes { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
@@ -41,10 +42,12 @@
   input[type=search] { width: 100%; max-width: 320px; padding: 8px 12px; border-radius: 8px; margin-bottom: 12px;
          border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; }
   .scroll { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
-  table { border-collapse: collapse; width: 100%; min-width: 700px; }
-  th, td { padding: 10px 12px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; }
+  @media (max-width: 900px) { table { min-width: 700px; } }
+  @media (max-width: 1300px) { th, td { padding: 10px 4px; } table { font-size: .86rem; } th:first-child, td:first-child { min-width: 135px; } }
+  th, td { padding: 10px 8px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; white-space: normal; min-width: 170px; }
-  th { font-size: .8rem; color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; }
+  th { font-size: .78rem; color: var(--muted); font-weight: 600; cursor: pointer; user-select: none; white-space: normal; vertical-align: bottom; }
   table.plain th { cursor: default; }
   #v-tbl th:first-child, #v-tbl td:first-child { min-width: 0; text-align: left; }
   #v-tbl th:nth-child(2), #v-tbl td:nth-child(2) { text-align: left; white-space: normal; min-width: 190px; }
@@ -156,7 +159,9 @@
       <dt>Buy-below price</dt><dd>The price that gives a 25% discount to my estimate of the company's worth (the "margin of safety").</dd>
       <dt>Gap to buy-below</dt><dd>How far the price is from the buy-below price. A negative number means the price is already below it.</dd>
       <dt>Returns on capital</dt><dd>How much profit a company earns on the money invested in it. The bar is 15% a year (12% on shareholders' money for banks and insurers).</dd>
-      <dt>Forward P/E</dt><dd>The share price divided by the profit analysts expect over the next 12 months. A lower number means you pay less for each dollar of expected profit.</dd>
+      <dt>Forward P/E</dt><dd>The share price divided by the profit analysts expect over the next 12 months. A lower number means you pay less for each dollar of expected profit. Shown on both tabs.</dd>
+      <dt>Expected earnings change</dt><dd>(Buffett tab) How much analysts expect the company's profit per share over the next 12 months to differ from the last 12 months. A plus means they expect profit to grow; a minus means they expect it to shrink. These are forecasts and are often wrong.</dd>
+      <dt>Price last 1 / 2 / 5 yrs</dt><dd>(Buffett tab) How much the share price has risen (+) or fallen (-) over the last 1, 2 and 5 years. Price changes only, dividends left out. A dash means the stock hasn't been listed that long. A stock that has fallen a lot may be cheap for a good reason.</dd>
       <dt>Industry median</dt><dd>The middle forward P/E among companies in the same industry. Half are cheaper than this and half are pricier.</dd>
       <dt>Vs median</dt><dd>How far a stock's forward P/E is from its industry median. A negative number means it is cheaper than the typical peer.</dd>
       <dt>Value score</dt><dd>0 means the cheapest among its industry peers on four measures (forward P/E, price to book value, company value to operating profit, and free cash flow). 1 means the priciest.</dd>
@@ -170,7 +175,7 @@
 
   <p class="note">Educational tool, not investment advice. Every value is a rough estimate that can be wrong. Prices are end-of-day,
   and company numbers can be months old. Do your own research before acting.</p>
-  <p class="note" id="ver">Page version: 2026-12-20b (adds dividend columns, a Buffett benchmark table and Vs SPY)</p>
+  <p class="note" id="ver">Page version: 2026-12-28 (adds forward earnings and 1, 2 and 5 year price changes to the Buffett tab)</p>
 </div>
 
 <script>
@@ -215,20 +220,23 @@ let B = null, btab = "BUY ZONE", bKey = null, bDir = 1;
 
 function bColumns() {
   const base = [
-    ["Stock", r => `<span class="tk">${esc(r.ticker)}</span><br><span class="nm">${esc(r.name)}</span><br>${links(r.ticker)}`, r => r.ticker],
+    ["Stock", r => `<span class="tk">${esc(r.ticker)}</span>${r.debt_est ? ' <span class="pill warn" title="Debt was estimated from interest paid, so check it by hand">debt est.</span>' : ""}<br><span class="nm">${esc(r.name)}</span><br>${links(r.ticker)}`, r => r.ticker],
     ["Price", r => money(r.price), r => r.price],
     ["Buy-below", r => money(r.buy_below), r => r.buy_below],
     ["Gap to buy-below", r => signed(r.pct_above_buy_below), r => r.pct_above_buy_below],
     ["Below my estimate", r => pct(r.margin_of_safety, 0), r => r.margin_of_safety],
-    ["Returns on capital", r => r.ret_median == null ? "–" : pct(r.ret_median, 0) + (r.ret_metric === "ROE" ? " (equity)" : ""), r => r.ret_median],
-    ["Years OK", r => esc(r.ret_years_ok), r => parseInt(r.ret_years_ok)],
+    ["Returns on capital", r => r.ret_median == null ? "–" : pct(r.ret_median, 0) + (r.ret_metric === "ROE" ? " (equity)" : "") + `<br><span class="nm">${esc(r.ret_years_ok)} yrs OK</span>`, r => r.ret_median],
+    ["Forward P/E", r => r.forward_pe == null ? "–" : r.forward_pe.toFixed(1), r => r.forward_pe],
+    ["Expected earnings change", r => r.earnings_change == null ? "–" : `<span class="${cls(r.earnings_change)}">${signed(r.earnings_change)}</span>`, r => r.earnings_change],
     ["Dividend yield", r => divy(r.div_yield), r => r.div_yield],
     ["Paid out of earnings", r => payout(r.payout_ratio), r => r.payout_ratio],
-    ["Cash minus debt", r => netcash(r.net_cash_pct), r => r.net_cash_pct]
+    ["Cash minus debt", r => netcash(r.net_cash_pct), r => r.net_cash_pct],
+    ["Price last 1 yr", r => r.ret_1y == null ? "–" : `<span class="${cls(r.ret_1y)}">${signed(r.ret_1y)}</span>`, r => r.ret_1y],
+    ["Price last 2 yrs", r => r.ret_2y == null ? "–" : `<span class="${cls(r.ret_2y)}">${signed(r.ret_2y)}</span>`, r => r.ret_2y],
+    ["Price last 5 yrs", r => r.ret_5y == null ? "–" : `<span class="${cls(r.ret_5y)}">${signed(r.ret_5y)}</span>`, r => r.ret_5y]
   ];
   if (btab === "BUY ZONE") base.push(["In BUY ZONE since", r => r.flagged_on ? `${esc(r.flagged_on)}<br><span class="nm">${signed(r.price_when_flagged ? r.price / r.price_when_flagged - 1 : null)} since</span>` : "–", r => r.flagged_on || ""]);
   if (btab === "CHEAP BUT FLAWED") base.push(["Failed test", r => `<span class="pill warn">${esc(r.failed)}</span>`, r => r.failed]);
-  if (btab === "WATCH" || btab === "BUY ZONE") base.push(["Debt estimated?", r => r.debt_est ? '<span class="pill warn">check</span>' : "no", r => r.debt_est ? 1 : 0]);
   return base;
 }
 
